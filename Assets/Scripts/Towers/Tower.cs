@@ -29,6 +29,10 @@ public abstract class Tower : MonoBehaviour
 
     public int Cost => cost;
 
+    // For tower types that pick their target in a different way.
+    protected IReadOnlyList<Enemy> EnemiesInRange => enemiesInRange;
+    protected Projectile ProjectilePrefab => projectilePrefab;
+
     void Awake()
     {
         SphereCollider rangeTrigger = GetComponent<SphereCollider>();
@@ -62,7 +66,7 @@ public abstract class Tower : MonoBehaviour
 
         fireCooldown -= Time.deltaTime;
 
-        target = FindClosestEnemy();
+        target = ChooseTarget();
         if (target == null) return;
 
         TurnHeadTowards(target.transform.position);
@@ -75,7 +79,13 @@ public abstract class Tower : MonoBehaviour
         }
     }
 
-    Enemy FindClosestEnemy()
+    // Which enemy to shoot at. Every tower uses the closest one unless it overrides this (see AreaTower).
+    protected virtual Enemy ChooseTarget()
+    {
+        return FindClosestEnemy();
+    }
+
+    protected Enemy FindClosestEnemy()
     {
         Enemy closest = null;
         float closestDistance = Mathf.Infinity;
@@ -102,10 +112,18 @@ public abstract class Tower : MonoBehaviour
         head.rotation = Quaternion.Slerp(head.rotation, lookRotation, turnSpeed * Time.deltaTime);
     }
 
+    // Tower types can override this to change what a shot does (see SlowTower).
     protected virtual void Shoot()
+    {
+        FireProjectile();
+    }
+
+    // Spawns one projectile aimed at the current target and returns it.
+    protected Projectile FireProjectile()
     {
         Projectile projectile = Instantiate(projectilePrefab, firePoint.position, firePoint.rotation);
         projectile.Launch(target, damage);
+        return projectile;
     }
 
     // Shows the range in the Scene view when the tower is selected.

@@ -30,6 +30,8 @@ public static class SceneBuilder
     const string HeavyHitSoundPath = "Assets/Audio/heavy_hit.wav";
     const string PlaceSoundPath = "Assets/Audio/place.wav";
     const string HeavyPlaceSoundPath = "Assets/Audio/heavy_place.wav";
+    const string SlowPlaceSoundPath = "Assets/Audio/slow_place.wav";
+    const string AreaPlaceSoundPath = "Assets/Audio/area_place.wav";
     const string BuildSpotLayerName = "BuildSpot";
     const int UILayer = 5;
 
@@ -66,15 +68,15 @@ public static class SceneBuilder
     class Palette
     {
         public Material ground, path, spot, spawn, playerBase;
-        public Material enemyBasic, enemyFast, enemyTank, nose;
-        public Material towerBase, basicHead, heavyHead, barrel;
-        public Material projectile, heavyProjectile, trail, kenney;
+        public Material enemyBasic, enemyFast, enemyTank, enemyBoss, nose;
+        public Material towerBase, basicHead, heavyHead, slowHead, areaHead, barrel;
+        public Material projectile, heavyProjectile, slowProjectile, areaProjectile, trail, kenney, explosion;
     }
 
     class Prefabs
     {
-        public Enemy basicEnemy, fastEnemy, tankEnemy;
-        public Tower basicTower, heavyTower;
+        public Enemy basicEnemy, fastEnemy, tankEnemy, bossEnemy;
+        public Tower basicTower, heavyTower, slowTower, areaTower;
     }
 
     static double tmpWaitDeadline;
@@ -297,13 +299,18 @@ public static class SceneBuilder
             enemyBasic = SaveMaterial(Colored(lit, "EnemyBasic", new Color(0.85f, 0.20f, 0.20f))),
             enemyFast = SaveMaterial(Colored(lit, "EnemyFast", new Color(0.95f, 0.80f, 0.10f))),
             enemyTank = SaveMaterial(Colored(lit, "EnemyTank", new Color(0.50f, 0.22f, 0.62f))),
+            enemyBoss = SaveMaterial(Colored(lit, "EnemyBoss", new Color(0.15f, 0.15f, 0.15f))),
             nose = SaveMaterial(Colored(lit, "EnemyNose", new Color(0.08f, 0.08f, 0.08f))),
             towerBase = SaveMaterial(Colored(lit, "TowerBase", new Color(0.40f, 0.40f, 0.42f))),
             basicHead = SaveMaterial(Colored(lit, "BasicTowerHead", new Color(0.55f, 0.75f, 0.95f))),
             heavyHead = SaveMaterial(Colored(lit, "HeavyTowerHead", new Color(0.70f, 0.25f, 0.15f))),
+            slowHead = SaveMaterial(Colored(lit, "SlowTowerHead", new Color(0.45f, 0.85f, 1.00f))),
+            areaHead = SaveMaterial(Colored(lit, "AreaTowerHead", new Color(0.85f, 0.55f, 0.15f))),
             barrel = SaveMaterial(Colored(lit, "Barrel", new Color(0.15f, 0.15f, 0.17f))),
             projectile = SaveMaterial(Colored(lit, "Projectile", new Color(1.00f, 0.90f, 0.30f))),
             heavyProjectile = SaveMaterial(Colored(lit, "HeavyProjectile", new Color(1.00f, 0.50f, 0.10f))),
+            slowProjectile = SaveMaterial(Colored(lit, "SlowProjectile", new Color(0.55f, 0.90f, 1.00f))),
+            areaProjectile = SaveMaterial(Colored(lit, "AreaProjectile", new Color(0.25f, 0.20f, 0.18f))),
         };
 
         // One shared material for all Kenney models (they use a single colour palette texture).
@@ -320,6 +327,12 @@ public static class SceneBuilder
         Material trail = trailShader != null ? new Material(trailShader) : new Material(lit);
         trail.name = "ProjectileTrail";
         p.trail = SaveMaterial(trail);
+
+        // See-through orange for the area explosion (Sprites/Default is unlit and supports alpha).
+        Material explosion = trailShader != null ? new Material(trailShader) : new Material(lit);
+        explosion.name = "Explosion";
+        explosion.color = new Color(1f, 0.55f, 0.10f, 0.45f);
+        p.explosion = SaveMaterial(explosion);
         return p;
     }
 
@@ -358,17 +371,29 @@ public static class SceneBuilder
 
     static Prefabs CreatePrefabs(Palette p)
     {
-        Projectile basicShot = SavePrefab(MakeProjectile("BasicProjectile", 0.25f, 18f, p.projectile, p.trail, HitSoundPath, 0.15f))
+        Projectile basicShot = SavePrefab(MakeProjectile<Projectile>("BasicProjectile", 0.25f, 18f, p.projectile, p.trail, HitSoundPath, 0.15f))
             .GetComponent<Projectile>();
-        Projectile heavyShot = SavePrefab(MakeProjectile("HeavyProjectile", 0.45f, 12f, p.heavyProjectile, p.trail, HeavyHitSoundPath, 0.12f))
+        Projectile heavyShot = SavePrefab(MakeProjectile<Projectile>("HeavyProjectile", 0.45f, 12f, p.heavyProjectile, p.trail, HeavyHitSoundPath, 0.12f))
+            .GetComponent<Projectile>();
+        Projectile slowShot = SavePrefab(MakeProjectile<Projectile>("SlowProjectile", 0.3f, 16f, p.slowProjectile, p.trail, HitSoundPath, 0.12f))
             .GetComponent<Projectile>();
 
+        ExplosionEffect explosion = SavePrefab(MakeExplosion(p.explosion)).GetComponent<ExplosionEffect>();
+        GameObject areaShotObject = MakeProjectile<AreaProjectile>("AreaProjectile", 0.5f, 10f, p.areaProjectile, p.trail,
+            HeavyHitSoundPath, 0.2f);
+        AreaProjectile areaShotComponent = areaShotObject.GetComponent<AreaProjectile>();
+        SetFloat(areaShotComponent, "radius", 2f);
+        SetRef(areaShotComponent, "explosionEffect", explosion);
+        Projectile areaShot = SavePrefab(areaShotObject).GetComponent<Projectile>();
+
         Prefabs prefabs = new Prefabs();
-        prefabs.basicEnemy = SavePrefab(MakeEnemy<BasicEnemy>("BasicEnemy", 0.8f, p.enemyBasic, p.nose, 2.5f, 6, 10))
+        prefabs.basicEnemy = SavePrefab(MakeEnemy<BasicEnemy>("BasicEnemy", 0.8f, p.enemyBasic, p.nose, 2.5f, 6, 10, 1))
             .GetComponent<Enemy>();
-        prefabs.fastEnemy = SavePrefab(MakeEnemy<FastEnemy>("FastEnemy", 0.6f, p.enemyFast, p.nose, 4.5f, 3, 8))
+        prefabs.fastEnemy = SavePrefab(MakeEnemy<FastEnemy>("FastEnemy", 0.6f, p.enemyFast, p.nose, 4.5f, 3, 8, 1))
             .GetComponent<Enemy>();
-        prefabs.tankEnemy = SavePrefab(MakeEnemy<TankEnemy>("TankEnemy", 1.2f, p.enemyTank, p.nose, 1.4f, 20, 25))
+        prefabs.tankEnemy = SavePrefab(MakeEnemy<TankEnemy>("TankEnemy", 1.2f, p.enemyTank, p.nose, 1.4f, 20, 25, 1))
+            .GetComponent<Enemy>();
+        prefabs.bossEnemy = SavePrefab(MakeEnemy<BossEnemy>("BossEnemy", 1.8f, p.enemyBoss, p.nose, 1.1f, 120, 100, 5))
             .GetComponent<Enemy>();
 
         prefabs.basicTower = SavePrefab(MakeTower<BasicTower>("BasicTower", p, p.basicHead, 0.2f, 0.8f, basicShot,
@@ -376,7 +401,26 @@ public static class SceneBuilder
         prefabs.heavyTower = SavePrefab(MakeTower<HeavyTower>("HeavyTower", p, p.heavyHead, 0.35f, 0.9f, heavyShot,
             120, 6f, 0.5f, 5, HeavyPlaceSoundPath, 0.4f)).GetComponent<Tower>();
 
+        // Each new tower has its own place sound: a bright "ting" for slow, a punchy hit for area.
+        GameObject slowTower = MakeTower<SlowTower>("SlowTower", p, p.slowHead, 0.2f, 0.7f, slowShot,
+            80, 4.5f, 1f, 1, SlowPlaceSoundPath, 0.3f);
+        SetFloat(slowTower.GetComponent<SlowTower>(), "slowMultiplier", 0.5f);
+        SetFloat(slowTower.GetComponent<SlowTower>(), "slowDuration", 2f);
+        prefabs.slowTower = SavePrefab(slowTower).GetComponent<Tower>();
+        prefabs.areaTower = SavePrefab(MakeTower<AreaTower>("AreaTower", p, p.areaHead, 0.4f, 0.6f, areaShot,
+            150, 7f, 0.4f, 3, AreaPlaceSoundPath, 0.45f)).GetComponent<Tower>();
+
         return prefabs;
+    }
+
+    // A see-through sphere without a collider, scaled up by ExplosionEffect at runtime.
+    static GameObject MakeExplosion(Material material)
+    {
+        GameObject root = new GameObject("AreaExplosion");
+        GameObject shape = Primitive(PrimitiveType.Sphere, "Shape", root.transform, Vector3.zero, Vector3.one, material, false);
+        shape.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        root.AddComponent<ExplosionEffect>();
+        return root;
     }
 
     static Prefabs ReloadPrefabs()
@@ -386,8 +430,11 @@ public static class SceneBuilder
             basicEnemy = LoadPrefab<Enemy>("BasicEnemy"),
             fastEnemy = LoadPrefab<Enemy>("FastEnemy"),
             tankEnemy = LoadPrefab<Enemy>("TankEnemy"),
+            bossEnemy = LoadPrefab<Enemy>("BossEnemy"),
             basicTower = LoadPrefab<Tower>("BasicTower"),
             heavyTower = LoadPrefab<Tower>("HeavyTower"),
+            slowTower = LoadPrefab<Tower>("SlowTower"),
+            areaTower = LoadPrefab<Tower>("AreaTower"),
         };
     }
 
@@ -408,8 +455,8 @@ public static class SceneBuilder
         return asset;
     }
 
-    static GameObject MakeProjectile(string name, float size, float speed, Material material, Material trailMaterial,
-        string hitSoundPath, float hitVolume)
+    static GameObject MakeProjectile<T>(string name, float size, float speed, Material material, Material trailMaterial,
+        string hitSoundPath, float hitVolume) where T : Projectile
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         go.name = name;
@@ -430,7 +477,7 @@ public static class SceneBuilder
         trail.endColor = new Color(1f, 0.6f, 0.2f, 0f);
         trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-        Projectile projectile = go.AddComponent<Projectile>();
+        T projectile = go.AddComponent<T>();
         SetFloat(projectile, "speed", speed);
         SetRef(projectile, "hitSound", AssetDatabase.LoadAssetAtPath<AudioClip>(hitSoundPath));
         SetFloat(projectile, "hitVolume", hitVolume);
@@ -472,6 +519,92 @@ public static class SceneBuilder
         return true;
     }
 
+    // ---- Grass ----
+    // The ground plane gets a seamless grass texture (Assets/Textures/grass.png, "Grass006" from ambientCG, CC0,
+    // see Assets/Textures/Grass_License.txt) that repeats over the map. A few Kenney trees and rocks (CC0) stand around it.
+    // If the texture is missing, the plain green plane stays.
+    const string GrassTexturePath = "Assets/Textures/grass.png";
+    const int GrassDecorationCount = 24;
+    const float GrassHalfWidth = 16f;
+    const float GrassHalfDepth = 11f;
+    const float GrassRepeatX = 8f;     // how many times the texture repeats across the 32 unit wide ground
+    const float GrassRepeatZ = 5.5f;   // and across the 22 unit deep ground (same size per repeat)
+    const float DecorationScale = 2.4f;
+
+    static void AddGrass(Transform parent, GameObject ground)
+    {
+        Texture2D grassTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(GrassTexturePath);
+        if (grassTexture != null)
+        {
+            Material grass = Colored(DefaultLitMaterial(), "GrassGround", Color.white);
+            if (grass.HasProperty("_BaseMap"))
+            {
+                grass.SetTexture("_BaseMap", grassTexture);
+                grass.SetTextureScale("_BaseMap", new Vector2(GrassRepeatX, GrassRepeatZ));
+            }
+            if (grass.HasProperty("_MainTex"))
+            {
+                grass.SetTexture("_MainTex", grassTexture);
+                grass.SetTextureScale("_MainTex", new Vector2(GrassRepeatX, GrassRepeatZ));
+            }
+            if (grass.HasProperty("_Smoothness")) grass.SetFloat("_Smoothness", 0f);
+            if (grass.HasProperty("_Glossiness")) grass.SetFloat("_Glossiness", 0f);
+            ground.GetComponent<MeshRenderer>().sharedMaterial = SaveMaterial(grass);
+        }
+        else
+        {
+            Debug.LogWarning("[SE320] grass.png not found, keeping the plain green ground.");
+        }
+
+        Material kenney = KenneyMaterial();
+        if (kenney != null) AddGrassDecorations(parent, kenney);
+    }
+
+    // A few trees and rocks, only visuals. Fixed random seed, so the map looks the same after every Rebuild.
+    static void AddGrassDecorations(Transform parent, Material kenney)
+    {
+        string[] models = { "detail-tree", "detail-tree-large", "detail-rocks", "detail-rocks-large", "detail-tree" };
+        Transform decorations = new GameObject("Decorations").transform;
+        decorations.SetParent(parent, false);
+
+        System.Random random = new System.Random(7);
+        int placed = 0;
+        for (int attempt = 0; attempt < 600 && placed < GrassDecorationCount; attempt++)
+        {
+            float x = (float)(random.NextDouble() * 2.0 - 1.0) * (GrassHalfWidth - 1f);
+            float z = (float)(random.NextDouble() * 2.0 - 1.0) * (GrassHalfDepth - 1f);
+            Vector2 point = new Vector2(x, z);
+
+            if (DistanceToPath(point) < 2.6f) continue;                       // keep the path clear
+            if (Vector2.Distance(point, new Vector2(14.5f, -5f)) < 3.5f) continue; // and the base
+            bool nearSpot = false;
+            foreach (Vector2 spot in BuildSpotPositions)
+                if (Vector2.Distance(point, spot) < 2.4f) { nearSpot = true; break; }
+            if (nearSpot) continue;                                           // and the build spots
+
+            string model = models[random.Next(models.Length)];
+            float yaw = (float)(random.NextDouble() * 360.0);
+            if (AddModel(model, decorations, new Vector3(x, 0f, z), DecorationScale, yaw, kenney))
+                placed++;
+            else
+                return; // model files missing, AddModel already warned once
+        }
+    }
+
+    static float DistanceToPath(Vector2 point)
+    {
+        float best = float.MaxValue;
+        for (int i = 1; i < PathPoints.Length; i++)
+        {
+            Vector2 a = new Vector2(PathPoints[i - 1].x, PathPoints[i - 1].z);
+            Vector2 b = new Vector2(PathPoints[i].x, PathPoints[i].z);
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(point - a, ab) / ab.sqrMagnitude);
+            best = Mathf.Min(best, Vector2.Distance(point, a + ab * t));
+        }
+        return best;
+    }
+
     static void HideRenderer(GameObject go)
     {
         MeshRenderer r = go.GetComponent<MeshRenderer>();
@@ -480,7 +613,7 @@ public static class SceneBuilder
 
     // Enemy root sits on the ground. The body cube and the "nose" (shows which way it faces) are children.
     static GameObject MakeEnemy<T>(string name, float size, Material bodyMaterial, Material noseMaterial,
-        float speed, int health, int reward) where T : Enemy
+        float speed, int health, int reward, int baseDamage) where T : Enemy
     {
         GameObject root = new GameObject(name);
 
@@ -494,7 +627,8 @@ public static class SceneBuilder
             Vector3.one * (size * 0.3f), noseMaterial, false);
 
         // Kenney UFO model on top. The cube stays as the (invisible) collider.
-        string ufo = name == "BasicEnemy" ? "enemy-ufo-a" : name == "FastEnemy" ? "enemy-ufo-b" : "enemy-ufo-d";
+        string ufo = name == "BasicEnemy" ? "enemy-ufo-a" : name == "FastEnemy" ? "enemy-ufo-b"
+            : name == "BossEnemy" ? "enemy-ufo-c" : "enemy-ufo-d";
         if (AddModel(ufo, root.transform, new Vector3(0f, size * EnemyModelHeight, 0f), size * EnemyModelScale, 0f, KenneyMaterial()))
         {
             HideRenderer(bodyShape);
@@ -505,7 +639,7 @@ public static class SceneBuilder
         SetFloat(enemy, "speed", speed);
         SetInt(enemy, "maxHealth", health);
         SetInt(enemy, "reward", reward);
-        SetInt(enemy, "baseDamage", 1);
+        SetInt(enemy, "baseDamage", baseDamage);
         return root;
     }
 
@@ -519,10 +653,14 @@ public static class SceneBuilder
         rangeTrigger.isTrigger = true;
         rangeTrigger.radius = range;
 
+        // Kenney models per tower: round base for basic and slow, square base for heavy and area.
+        bool roundBase = name == "BasicTower" || name == "SlowTower";
+        string weapon = name == "BasicTower" ? "weapon-turret" : name == "SlowTower" ? "weapon-ballista"
+            : name == "AreaTower" ? "weapon-catapult" : "weapon-cannon";
+
         GameObject baseShape = Primitive(PrimitiveType.Cylinder, "Base", root.transform, new Vector3(0f, 0.3f, 0f),
             new Vector3(1.2f, 0.3f, 1.2f), p.towerBase, false);
-        bool basic = name == "BasicTower";
-        if (AddModel(basic ? "tower-round-bottom-a" : "tower-square-bottom-a", root.transform, Vector3.zero,
+        if (AddModel(roundBase ? "tower-round-bottom-a" : "tower-square-bottom-a", root.transform, Vector3.zero,
                 TowerModelScale, 0f, KenneyMaterial()))
             HideRenderer(baseShape);
 
@@ -535,7 +673,7 @@ public static class SceneBuilder
         GameObject barrelShape = Primitive(PrimitiveType.Cube, "Barrel", head.transform,
             new Vector3(0f, 0.05f, 0.4f + barrelLength / 2f),
             new Vector3(barrelWidth, barrelWidth, barrelLength), p.barrel, false);
-        if (AddModel(basic ? "weapon-turret" : "weapon-cannon", head.transform, new Vector3(0f, TowerHeadModelHeight, 0f),
+        if (AddModel(weapon, head.transform, new Vector3(0f, TowerHeadModelHeight, 0f),
                 TowerModelScale, TowerHeadYaw, KenneyMaterial()))
         {
             HideRenderer(headShape);
@@ -616,8 +754,9 @@ public static class SceneBuilder
 
         // Ground and the path tiles (only visuals, the enemies follow the waypoints).
         GameObject map = new GameObject("Map");
-        Primitive(PrimitiveType.Plane, "Ground", map.transform, Vector3.zero, new Vector3(3.2f, 1f, 2.2f),
-            p.ground, true);
+        GameObject ground = Primitive(PrimitiveType.Plane, "Ground", map.transform, Vector3.zero,
+            new Vector3(3.2f, 1f, 2.2f), p.ground, true);
+        AddGrass(map.transform, ground);
 
         GameObject tiles = new GameObject("PathTiles");
         tiles.transform.SetParent(map.transform, false);
@@ -650,6 +789,7 @@ public static class SceneBuilder
         WaveManager waves = spawner.AddComponent<WaveManager>();
         SetRef(waves, "path", enemyPath);
         SetRefs(waves, "enemyTypes", new Object[] { prefabs.basicEnemy, prefabs.fastEnemy, prefabs.tankEnemy });
+        SetRef(waves, "bossEnemy", prefabs.bossEnemy);
 
 
         // The player's base at the end of the path.
@@ -687,36 +827,46 @@ public static class SceneBuilder
         RectTransform hudRect = CreateRect("HUD", canvas.transform, middle, middle, Vector2.zero, Vector2.zero);
         Stretch(hudRect);
         RectTransform hudBackground = CreateRect("Background", hudRect, topLeft, topLeft, new Vector2(15f, -15f),
-            new Vector2(470f, 145f));
+            new Vector2(470f, 210f));
         Image hudBackgroundImage = hudBackground.gameObject.AddComponent<Image>();
         hudBackgroundImage.color = new Color(0f, 0f, 0f, 0.45f);
         hudBackgroundImage.raycastTarget = false; // only for readability, must not block clicks
         TextMeshProUGUI healthText = CreateText(hudRect, "BaseHealthText", "Base Health: 20", 44, topLeft, topLeft,
             new Vector2(35f, -25f), new Vector2(440f, 60f), TextAlignmentOptions.Left);
-        TextMeshProUGUI moneyText = CreateText(hudRect, "MoneyText", "Money: $150", 44, topLeft, topLeft,
+        TextMeshProUGUI moneyText = CreateText(hudRect, "MoneyText", "Money: $120", 44, topLeft, topLeft,
             new Vector2(35f, -90f), new Vector2(440f, 60f), TextAlignmentOptions.Left);
+        TextMeshProUGUI waveText = CreateText(hudRect, "WaveText", "Get ready...", 44, topLeft, topLeft,
+            new Vector2(35f, -155f), new Vector2(440f, 60f), TextAlignmentOptions.Left);
         HUD hud = hudRect.gameObject.AddComponent<HUD>();
         SetRef(hud, "playerBase", playerBase);
         SetRef(hud, "money", money);
+        SetRef(hud, "waves", waves);
         SetRef(hud, "healthText", healthText);
         SetRef(hud, "moneyText", moneyText);
+        SetRef(hud, "waveText", waveText);
 
         Vector2 bottom = new Vector2(0.5f, 0f);
         RectTransform panelRect = CreateRect("TowerPanel", canvas.transform, bottom, bottom, new Vector2(0f, 15f),
-            new Vector2(700f, 140f));
+            new Vector2(1380f, 140f));
         panelRect.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.45f);
         Button basicButton = CreateButton(panelRect, "BasicTowerButton", "Basic Tower", middle,
-            new Vector2(-170f, 0f), new Vector2(310f, 105f));
+            new Vector2(-510f, 0f), new Vector2(310f, 105f));
         Button heavyButton = CreateButton(panelRect, "HeavyTowerButton", "Heavy Tower", middle,
+            new Vector2(-170f, 0f), new Vector2(310f, 105f));
+        Button slowButton = CreateButton(panelRect, "SlowTowerButton", "Slow Tower", middle,
             new Vector2(170f, 0f), new Vector2(310f, 105f));
+        Button areaButton = CreateButton(panelRect, "AreaTowerButton", "Area Tower", middle,
+            new Vector2(510f, 0f), new Vector2(310f, 105f));
 
         TowerPanel towerPanel = panelRect.gameObject.AddComponent<TowerPanel>();
         SetRef(towerPanel, "builder", builder);
         SerializedObject panelSettings = new SerializedObject(towerPanel);
         SerializedProperty options = panelSettings.FindProperty("options");
-        options.arraySize = 2;
+        options.arraySize = 4;
         FillTowerOption(options.GetArrayElementAtIndex(0), "Basic Tower", prefabs.basicTower, basicButton);
         FillTowerOption(options.GetArrayElementAtIndex(1), "Heavy Tower", prefabs.heavyTower, heavyButton);
+        FillTowerOption(options.GetArrayElementAtIndex(2), "Slow Tower", prefabs.slowTower, slowButton);
+        FillTowerOption(options.GetArrayElementAtIndex(3), "Area Tower", prefabs.areaTower, areaButton);
         panelSettings.ApplyModifiedPropertiesWithoutUndo();
 
         RectTransform gameOverRect = CreateRect("GameOverScreen", canvas.transform, middle, middle, Vector2.zero,

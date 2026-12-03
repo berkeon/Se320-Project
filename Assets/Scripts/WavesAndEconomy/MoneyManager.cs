@@ -5,7 +5,7 @@ using UnityEngine;
 // and building a tower costs money.
 public class MoneyManager : MonoBehaviour
 {
-    [SerializeField] int startMoney = 150;
+    [SerializeField] int startMoney = 120;
 
     public int Money { get; private set; }
 
