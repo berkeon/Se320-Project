@@ -5,7 +5,9 @@ using UnityEngine;
 // and building a tower costs money.
 public class MoneyManager : MonoBehaviour
 {
-    [SerializeField] int startMoney = 120;
+    // Raised from 120: with 120 the player could only buy two Basic Towers before the first wave.
+    // This value is stored in the Game scene, so changing it here only matters for new scenes.
+    [SerializeField] int startMoney = 150;
 
     public int Money { get; private set; }
 
@@ -19,11 +21,13 @@ public class MoneyManager : MonoBehaviour
     void OnEnable()
     {
         Enemy.Died += OnEnemyDied;
+        WaveManager.WaveCleared += OnWaveCleared;
     }
 
     void OnDisable()
     {
         Enemy.Died -= OnEnemyDied;
+        WaveManager.WaveCleared -= OnWaveCleared;
     }
 
     void OnEnemyDied(Enemy enemy)
@@ -31,8 +35,16 @@ public class MoneyManager : MonoBehaviour
         Add(enemy.Reward);
     }
 
+    void OnWaveCleared(int wave, int bonus)
+    {
+        Add(bonus);
+    }
+
+    // Also used for the refund when a tower is sold.
     public void Add(int amount)
     {
+        if (amount <= 0) return;   // nothing to add, and money can never go down through this method
+
         Money += amount;
         MoneyChanged?.Invoke(Money);
     }

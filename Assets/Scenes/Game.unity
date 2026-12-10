@@ -5575,7 +5575,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6be84db4013ab6743aa756d03b3e9a2d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoneyManager
-  startMoney: 120
+  startMoney: 150
 --- !u!4 &1366207925
 Transform:
   m_ObjectHideFlags: 0
