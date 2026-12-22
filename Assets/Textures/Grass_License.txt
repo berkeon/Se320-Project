@@ -1,0 +1,4 @@
+Grass texture: "Grass006" (1K Color map) from ambientCG (https://ambientcg.com/a/Grass006).
+License: CC0 1.0 Universal (public domain), no credit required, credited here anyway.
+Copy used from the mirror: https://github.com/zuujis-cc0/ambientcg-materials-grass
+File in this project: Assets/Textures/grass.png (converted from Grass006_1K-JPG_Color.jpg to PNG, otherwise unchanged).

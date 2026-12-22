@@ -8,6 +8,7 @@ public class BuildSpot : MonoBehaviour
     Tower tower;
 
     public bool IsOccupied => tower != null;
+    public Tower Tower => tower;
 
     // The top of the spot, where the tower should stand.
     public Vector3 BuildPosition
@@ -22,5 +23,13 @@ public class BuildSpot : MonoBehaviour
     public void PlaceTower(Tower newTower)
     {
         tower = newTower;
+    }
+
+    // Frees the spot and gives the tower back to the caller (which destroys it). Null if the spot was empty.
+    public Tower RemoveTower()
+    {
+        Tower removed = tower;
+        tower = null;
+        return removed;
     }
 }
