@@ -135,4 +135,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bc0f494a6a4a4e14fa4f77404ac8c396, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExplosionEffect
-  duration: 0.3
+  duration: 0.4

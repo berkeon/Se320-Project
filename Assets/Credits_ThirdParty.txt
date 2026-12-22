@@ -1,0 +1,23 @@
+LAST LINE - Third-Party Assets and AI Disclosure
+================================================
+
+All third-party assets used in the project are CC0 (public domain) and were
+downloaded from the sites below. Original license files are kept next to the
+assets.
+
+Kenney (https://kenney.nl) - CC0 1.0
+  - Tower Defense Kit              Assets/Models/Kenney
+  - Space Kit (3D models)          Assets/Models/SciFi
+  - Space Station Kit (3D models)  Assets/Models/SciFiStation
+  - Particle Pack (textures)       Assets/Textures/Particles
+  - UI Pack - Space Expansion      Assets/UI/Sprites, Assets/UI/Fonts (Kenney Future)
+  - UI Audio (sound effects)       Assets/Audio
+
+ambientCG (https://ambientcg.com) - CC0 1.0
+  - Grass006 texture               Assets/Textures/grass.png
+
+AI assistance
+  - Claude (Anthropic) was used as a coding and design assistant: gameplay
+    scripts, the editor scene builder (Assets/Editor/SceneBuilder.cs), the
+    two custom shaders (Assets/Shaders), VFX / UI scripts and the sci-fi
+    visual redesign. All code was run, tested and reviewed by the team.

@@ -6,6 +6,7 @@ public class Projectile : MonoBehaviour
 {
     [SerializeField] float speed = 18f;
     [SerializeField] AudioClip hitSound;
+    [SerializeField] GameObject impactEffect;   // small particle burst where the shot lands (destroys itself)
     [SerializeField, Range(0f, 1f)] float hitVolume = 0.15f; // quiet on purpose, it plays a lot
 
     Enemy target;
@@ -81,6 +82,7 @@ public class Projectile : MonoBehaviour
         hasHit = true;
         HitEnemy(enemyHit);
         SoundEffects.Play(hitSound, hitVolume);
+        if (impactEffect != null) Instantiate(impactEffect, transform.position, Quaternion.identity);
         Destroy(gameObject);
     }
 

@@ -24,8 +24,10 @@ public class WaveManager : MonoBehaviour
 {
     [SerializeField] EnemyPath path;
 
-    [Tooltip("Wave 1 uses the first type, wave 2 the second, and so on. After the last one it starts over.")]
+    [Tooltip("All enemy types. The first 'Base Type Count' of them take turns as the main type of a wave, the others only come in through Mixed Waves.")]
     [SerializeField] Enemy[] enemyTypes;
+    [Tooltip("Wave 1 uses the first type, wave 2 the second, and so on, then it starts over. 0 = use all types.")]
+    [SerializeField] int baseTypeCount = 3;
 
     [Header("Waves")]
     [SerializeField] int enemiesInFirstWave = 8;
@@ -39,13 +41,16 @@ public class WaveManager : MonoBehaviour
     [Tooltip("Enemy health grows by this much every wave (0.05 = +5% per wave). 0 = off. Raise it if later waves feel too easy.")]
     [SerializeField] float healthGrowthPerWave = 0.05f;
 
-    // The default list gives: wave 4+ has some fast enemies, wave 7+ has some tanks. Edit it in the Inspector.
+    // The default list gives: wave 4+ has some fast enemies, wave 6+ armored ones, wave 7+ tanks and wave 8+
+    // splitters. Edit it in the Inspector. The index is the position in Enemy Types.
     [Header("Mixed waves")]
     [Tooltip("Without these a wave is only one type. Each rule mixes another type into later waves.")]
     [SerializeField] List<WaveMix> mixedWaves = new List<WaveMix>
     {
-        new WaveMix { fromWave = 4, enemyTypeIndex = 1, share = 0.4f },
-        new WaveMix { fromWave = 7, enemyTypeIndex = 2, share = 0.25f },
+        new WaveMix { fromWave = 4, enemyTypeIndex = 1, share = 0.3f },
+        new WaveMix { fromWave = 6, enemyTypeIndex = 3, share = 0.2f },
+        new WaveMix { fromWave = 7, enemyTypeIndex = 2, share = 0.2f },
+        new WaveMix { fromWave = 8, enemyTypeIndex = 4, share = 0.2f },
     };
 
     // The bonus grows a little every wave so it keeps up with the more expensive towers.
@@ -98,12 +103,14 @@ public class WaveManager : MonoBehaviour
     {
         Enemy.Died += OnEnemyGone;
         Enemy.ReachedBase += OnEnemyGone;
+        Enemy.ChildSpawned += OnChildSpawned;
     }
 
     void OnDisable()
     {
         Enemy.Died -= OnEnemyGone;
         Enemy.ReachedBase -= OnEnemyGone;
+        Enemy.ChildSpawned -= OnChildSpawned;
     }
 
     void Update()
@@ -153,7 +160,8 @@ public class WaveManager : MonoBehaviour
     List<Enemy> BuildWave(int wave)
     {
         int enemyCount = enemiesInFirstWave + (wave - 1) * extraEnemiesPerWave;
-        Enemy normalType = enemyTypes[(wave - 1) % enemyTypes.Length];
+        int cycle = baseTypeCount > 0 ? Mathf.Min(baseTypeCount, enemyTypes.Length) : enemyTypes.Length;
+        Enemy normalType = enemyTypes[(wave - 1) % cycle];
 
         var list = new List<Enemy>();
         if (mixedWaves != null)
@@ -195,6 +203,16 @@ public class WaveManager : MonoBehaviour
 
         waveOfEnemy[enemy] = wave;
         progress[wave].alive++;
+    }
+
+    // A child (from a SplitterEnemy) belongs to the wave of its parent.
+    void OnChildSpawned(Enemy parent, Enemy child)
+    {
+        if (!waveOfEnemy.TryGetValue(parent, out int wave)) return;
+        if (!progress.TryGetValue(wave, out WaveProgress p)) return;
+
+        waveOfEnemy[child] = wave;
+        p.alive++;
     }
 
     // Called for every enemy that dies or reaches the base. Enemies that this manager did not spawn are ignored.

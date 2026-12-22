@@ -13,6 +13,19 @@ public abstract class Tower : MonoBehaviour
     [SerializeField] protected float fireRate = 2f;   // shots per second
     [SerializeField] protected int damage = 1;
 
+    // Upgrades: every level costs more and makes the tower stronger. Money spent on upgrades also
+    // counts when the tower is sold (see TowerBuilder.SellValue).
+    [Header("Upgrades")]
+    [SerializeField] int maxLevel = 3;
+    [Tooltip("Upgrade price = cost x this x current level (0.8 on a 50 tower: 40 for level 2, 80 for level 3).")]
+    [SerializeField] float upgradeCostFactor = 0.8f;
+    [Tooltip("Damage is multiplied by this per level (and rounded up, so it always goes up).")]
+    [SerializeField] float damageGrowth = 1.5f;
+    [Tooltip("Fire rate is multiplied by this per level.")]
+    [SerializeField] float fireRateGrowth = 1.2f;
+    [Tooltip("Range grows by this much per level.")]
+    [SerializeField] float rangeGrowth = 0.5f;
+
     [Header("Parts")]
     [SerializeField] Transform head;                  // the part that rotates
     [SerializeField] Transform firePoint;             // end of the barrel
@@ -27,7 +40,19 @@ public abstract class Tower : MonoBehaviour
     Enemy target;
     float fireCooldown;
 
+    int investedMoney;   // build cost + every upgrade paid so far
+    TowerEffects effects;   // optional visual feedback (placing, recoil, upgrade)
+
     public int Cost => cost;
+    public int Level { get; private set; } = 1;
+    public int MaxLevel => maxLevel;
+    public bool CanUpgrade => Level < maxLevel;
+    public int UpgradeCost => Mathf.RoundToInt(cost * upgradeCostFactor * Level);
+    public int InvestedMoney => investedMoney;
+    public float Range => range;
+    public int Damage => damage;
+    public float FireRate => fireRate;
+    public string DisplayName => name.Replace("(Clone)", "").Replace("Tower", " Tower");
 
     // For tower types that pick their target in a different way.
     protected IReadOnlyList<Enemy> EnemiesInRange => enemiesInRange;
@@ -35,9 +60,28 @@ public abstract class Tower : MonoBehaviour
 
     void Awake()
     {
+        investedMoney = cost;
+        effects = GetComponent<TowerEffects>();
         SphereCollider rangeTrigger = GetComponent<SphereCollider>();
         rangeTrigger.isTrigger = true;
         rangeTrigger.radius = range;
+    }
+
+    // Called by TowerBuilder after the player paid UpgradeCost. Does nothing at the highest level.
+    public void Upgrade()
+    {
+        if (!CanUpgrade) return;
+
+        investedMoney += UpgradeCost;   // before Level goes up, the price belongs to the current level
+        Level++;
+        damage = Mathf.CeilToInt(damage * damageGrowth);
+        fireRate *= fireRateGrowth;
+        range += rangeGrowth;
+        GetComponent<SphereCollider>().radius = range;
+
+        // A slightly bigger head shows the level without any extra art.
+        if (head != null) head.localScale *= 1.08f;
+        if (effects != null) effects.OnUpgrade(Level);
     }
 
     void OnTriggerEnter(Collider other)
@@ -57,6 +101,7 @@ public abstract class Tower : MonoBehaviour
     void Start()
     {
         SoundEffects.Play(placeSound, placeVolume);
+        if (effects != null) effects.OnPlaced();
     }
 
     void Update()
@@ -123,6 +168,7 @@ public abstract class Tower : MonoBehaviour
     {
         Projectile projectile = Instantiate(projectilePrefab, firePoint.position, firePoint.rotation);
         projectile.Launch(target, damage);
+        if (effects != null) effects.OnFire();
         return projectile;
     }
 
